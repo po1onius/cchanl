@@ -26,12 +26,12 @@
   #:use-module (nonguix licenses)
   #:export (antigravity-cli))
 
-(define %antigravity-cli-build-id "4821414830800896")
+(define %antigravity-cli-build-id "5042421164277760")
 
 (define-public antigravity-cli
   (package
     (name "antigravity-cli")
-    (version "1.5.19")
+    (version "1.5.21")
     (source
      (origin
        (method url-fetch)
@@ -46,8 +46,8 @@
        (sha256
         (base32
          (if (string-prefix? "aarch64" (%current-system))
-             "1i291dj9mjy1sfwznl7k4p0s1z2pb23f6a9xv2gb8h0dbgs6ycda"
-             "145fdplh4x7ayhyz3cfhjaj1mc6pp981ypyzw7a8c27v0ykll6lp")))))
+             "096c5jm5hff9zy3dmgmipbhzymdanqmsxsjp22ndzq06b9kdgcfy"
+             "1lkz436l6vr6kkclrzi70rn6g9w8c71vpsfxdd04gi0flznm90xx")))))
     (build-system copy-build-system)
     (arguments
      (list
