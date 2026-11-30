@@ -57,9 +57,7 @@ class Host:
         self.log.close()
 
 
-with tempfile.TemporaryDirectory(prefix='.codex-guix-check-', dir=Path.home()) as home:
-    Path(home, '.codex').mkdir()
-    env = dict(os.environ, HOME=home, CODEX_HOME=home + '/.codex')
+def check_source_package(home, env):
     cli = str(root / 'bin/codex')
     version = subprocess.check_output([cli, '--version'], env=env, text=True).strip()
     assert version == 'codex-cli 0.154.0', version
@@ -108,6 +106,23 @@ with tempfile.TemporaryDirectory(prefix='.codex-guix-check-', dir=Path.home()) a
     finally:
         host.close()
 
+
+bin_voice = sys.argv[2:] == ['--bin-voice']
+with tempfile.TemporaryDirectory(prefix='.codex-guix-check-',
+                                 dir=None if bin_voice else Path.home()) as home:
+    Path(home, '.codex').mkdir()
+    if bin_voice:
+        manifest = root / 'codex-resources/voice/manifest.json'
+        commit = json.loads(manifest.read_text())['buildCommit']
+        # The CLI drops caller-supplied loader, GStreamer and ALSA paths.
+        env = {'HOME': home}
+        Path(home, '.asoundrc').write_text(
+            'pcm.codex_test { type null hint { show on description "Codex packaging test" } }\n'
+        )
+    else:
+        env = dict(os.environ, HOME=home, CODEX_HOME=home + '/.codex')
+        check_source_package(home, env)
+
     voice_env = dict(env, GST_PLUGIN_PATH='', GST_PLUGIN_PATH_1_0='',
                      GST_PLUGIN_SYSTEM_PATH='', GST_PLUGIN_SYSTEM_PATH_1_0='',
                      GST_REGISTRY='/dev/null', GST_REGISTRY_UPDATE='no',
@@ -117,11 +132,18 @@ with tempfile.TemporaryDirectory(prefix='.codex-guix-check-', dir=Path.home()) a
         for message, expected in (
             ({'type': 'hello', 'protocol': 1, 'buildCommit': commit}, 'ready'),
             ({'type': 'initializeRuntime'}, 'runtimeReady'),
-            ({'type': 'close'}, 'closed'),
         ):
             voice.send(message)
             reply = voice.receive()
             assert reply == {'type': expected}, reply
+        if bin_voice:
+            for kind in ('input', 'output'):
+                voice.send({'type': 'listDevices', 'kind': kind})
+                reply = voice.receive()
+                assert reply['type'] == 'deviceList', reply
+                assert any(d['name'] == 'Codex packaging test' for d in reply['devices']), reply
+        voice.send({'type': 'close'})
+        assert voice.receive() == {'type': 'closed'}
         assert voice.process.wait(timeout=10) == 0
         print('Voice: build handshake, GStreamer/plugin initialization, shutdown passed', flush=True)
     finally:

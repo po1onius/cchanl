@@ -20,11 +20,13 @@
   #:use-module (gnu packages bootstrap)
   #:use-module (gnu packages cmake)
   #:use-module (gnu packages compression)
+  #:use-module (gnu packages elf)
   #:use-module (gnu packages gstreamer)
   #:use-module (gnu packages linux)
   #:use-module (gnu packages llvm)
   #:use-module (gnu packages pkg-config)
   #:use-module (gnu packages protobuf)
+  #:use-module (gnu packages python)
   #:use-module (gnu packages regex)
   #:use-module (gnu packages rust)
   #:use-module (gnu packages rust-apps)
@@ -502,7 +504,20 @@ Codex release, with the configuration used by its standalone bwrap helper.")
               (mkdir "source")
               (chdir "source")
               (invoke "tar" "xf" source)))
-          (add-after 'install 'check-installed-programs
+          (add-after 'install 'patch-voice-host
+            (lambda* (#:key inputs outputs #:allow-other-keys)
+              (let ((host (string-append (assoc-ref outputs "out")
+                                         "/codex-resources/voice/bin/codex-voice-host")))
+                ;; Only the voice host in the musl archive needs a GNU loader.
+                ;; Keep its $ORIGIN runpath to the bundled GStreamer libraries.
+                (invoke "patchelf" "--set-interpreter"
+                        (search-input-file inputs #$(glibc-dynamic-linker)) host)
+                ;; The CLI filters the child's environment.  Set the compiled-in
+                ;; ALSA backend's config directory at the helper entry point.
+                (wrap-program host
+                  `("ALSA_CONFIG_DIR" =
+                    (,(dirname (search-input-file inputs "/share/alsa/alsa.conf"))))))))
+          (add-after 'patch-voice-host 'check-installed-programs
             (lambda* (#:key outputs tests? #:allow-other-keys)
               (when tests?
                 (let ((out (assoc-ref outputs "out")))
@@ -510,9 +525,14 @@ Codex release, with the configuration used by its standalone bwrap helper.")
                   (invoke (string-append out "/bin/codex") "exec" "--help")
                   (invoke (string-append out "/bin/codex-code-mode-host")
                           "--help")
+                  (invoke (string-append out "/bin/codex-exec-server") "--help")
                   (invoke (string-append out "/codex-resources/bwrap")
                           "--version")
-                  (invoke (string-append out "/codex-path/rg") "--version"))))))))
+                  (invoke (string-append out "/codex-path/rg") "--version")
+                  (invoke "python3" #$(local-file "codex/verify.py")
+                          out "--bin-voice"))))))))
+    (native-inputs (list patchelf python-minimal))
+    (inputs (list glibc alsa-lib bash-minimal))
     (supported-systems '("x86_64-linux" "aarch64-linux"))
     (home-page "https://github.com/openai/codex")
     (synopsis "Prebuilt OpenAI coding agent for the terminal")

@@ -12,6 +12,17 @@ To install system-wide, add `"codex@0.154.0"` to its package specifications and
 run the usual system reconfigure. This package does not modify account settings
 or create Codex credentials.
 
+## Prebuilt package
+
+Run the local binary package with `guix shell -L . codex-bin -- codex` from
+the channel checkout. Its voice helper uses Guix's glibc loader, the release's
+private GStreamer libraries, and Guix's ALSA configuration directory. The
+checksums in `codex-resources/voice/manifest.json` describe the upstream
+archive before Guix patches and wraps the helper.
+
+The `codex-bin` build tests the voice handshake, plugin initialization, and
+ALSA input and output enumeration using a temporary null device.
+
 ## Sources and build
 
 * Codex release: `rust-v0.154.0`, commit
