@@ -22,7 +22,7 @@
 (define-public clash-verge-rev-bin
   (package
     (name "clash-verge-rev-bin")
-    (version "2.5.2")
+    (version "2.5.10")
     (source
      (origin
        (method url-fetch)
@@ -31,7 +31,7 @@
              version "/Clash.Verge_" version "_amd64.deb"))
        (sha256
         (base32
-         "1vb7q6dxzsmfrr4qarxnpqkmvpdy6h5p2pby77fz2vdi2knq6p03"))))
+         "1kqkgm7yr6cbnl5nlrsbcwcyvi967b98hcj4v82j6kds2545dn5d"))))
     (build-system gnu-build-system)
     (arguments
      (list

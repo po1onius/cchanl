@@ -20,18 +20,16 @@
   #:use-module (gnu packages window-management)   ;quickshell
   #:export (quickshell-git))
 
-;; v0.3.1-15-gfae96f1（master HEAD，提交日期 2026-09-20）
 (define %quickshell-git-commit
-  "fae96f1a5b7f53de9b7e40e5b53c0b7a2e97b1d7")
+  "9b0f339b19057f4731bf3b48293307d7ef241671")
 
-;; v0.3.1 之后的提交数，只用于版本号显示
-(define %quickshell-git-revision "15")
+(define %quickshell-git-revision "11")
 
 (define-public quickshell-git
   (package
     (inherit quickshell)
     (name "quickshell-git")
-    (version (git-version "0.3.1" %quickshell-git-revision
+    (version (git-version "0.3.2" %quickshell-git-revision
                           %quickshell-git-commit))
     (source (origin
               (method git-fetch)
@@ -41,4 +39,4 @@
               (file-name (git-file-name name version))
               (sha256
                (base32
-                "0ac27fpxm1fm1mbr39wg2h88wwlnhdnbzfvsydyk8xnq60qavggk"))))))
+                "1m4drjcw3c8yxffapxs5nnq8ynsnr83w4pj42jxqqd19nfl8c82f"))))))

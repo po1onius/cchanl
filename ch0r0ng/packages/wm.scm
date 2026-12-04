@@ -17,29 +17,29 @@
 ;;; （最新 release 仍是 26.04），所以 Guix 里的 niri 还没有这个功能。niri-git
 ;;; 直接跟 commit，功能上不落后于「26.04 + rucnyz 的移植补丁」，而且省掉了补丁。
 ;;;
-;;; 依赖走本 Guix（rosenthal fork）既有的做法：niri 的 inputs 里放 486 个
+;;; 依赖走本 Guix（rosenthal fork）既有的做法：niri 的 inputs 里放
 ;;; crates.io fixed-output origin（见 niri-git-crates.scm），cargo-build-system 的
 ;;; prepare-rust-crates 会把它们摊成 vendor 目录；configure 还会删掉 Cargo.lock，
 ;;; niri 自带的 use-guix-vendored-dependencies 阶段会把 Cargo.toml 的版本要求放宽成
 ;;; "*"（并去掉 git 依赖），于是 cargo 按这里提供的版本重新解析依赖。
 ;;; smithay 这个 git 依赖单独用一个包：继承 rust-smithay，只换 source 到 main 的
 ;;; Cargo.lock 指定的 rev，并给它同一套 crate。
-(define %niri-git-commit "7256ccf6274a1f953c6987ade34ea1c0e4944c27")
-(define %smithay-git-commit "22571baa20d34d71092942dbb520c4e3fbbd6263")
+(define %niri-git-commit "531038d81871ab68c5d279156333ff52bee4df4b")
+(define %smithay-git-commit "54cf9c10fe214066f2e69f43784aafde0d921682")
 
 (define smithay-git
   (package
     (inherit rust-smithay-0.7.0.ff5fa7d)
-    (version "0.7.0-0.22571ba")
+    (version "0.7.0-0.54cf9c1")
     (source (origin
               (method git-fetch)
               (uri (git-reference
                     (url "https://github.com/Smithay/smithay.git")
                     (commit %smithay-git-commit)))
               (sha256
-               (base32 "04fzzjm1agb2phxsybgb02rsybz4fyifhx1l641y14h1vi4hadpp"))
-              (file-name (git-file-name "smithay" "0.7.0-0.22571ba"))))
-    ;; crate 输入用 smithay **自己** Cargo.lock 的完整版本集（452 个）。
+               (base32 "162n71is3xj0g07xh1cry4rdip5gn89617r3v3gdnb8qqcnyhzk2"))
+              (file-name (git-file-name "smithay" "0.7.0-0.54cf9c1"))))
+    ;; crate 输入用 smithay **自己** Cargo.lock 的完整版本集。
     ;; 不能和 niri 的那一套混用：两套 lock 的版本不同，cargo 重新解析时会挑更高
     ;; 的版本，然后找不到它要的依赖（例如 image 0.25.9 需要 zune-jpeg ^0.5.5，
     ;; 而 niri 那边根本没有 image/zune-jpeg）。保留 rust-smithay 原有的非 crate 输入。
@@ -51,14 +51,14 @@
   (package
     (inherit niri)
     (name "niri-git")
-    (version "26.04-0.7256ccf")
+    (version "26.04-0.531038d")
     (source (origin
               (method git-fetch)
               (uri (git-reference
                     (url "https://github.com/niri-wm/niri")
                     (commit %niri-git-commit)))
               (sha256
-               (base32 "1x5rjlhz2lb114ps5hz10a0b7hgjrr1hfykallsmhiphb7n63apx"))
+               (base32 "00i5ilbhap1jc1s2ymjzmgczgg4pxy0fvch7lc7wf0wiha0n1wv8"))
               (file-name (git-file-name name version))))
     (inputs (append (list (list "rust-smithay" smithay-git))
                     %niri-git-crate-inputs

@@ -65,7 +65,7 @@
   #:use-module (gnu packages xml)
   #:use-module (gnu packages xorg))
 
-(define %feishu-version "7.66.11")
+(define %feishu-version "7.72.23")
 
 (define %feishu-inputs
   ;; 前一段是 readelf 扫出来的 NEEDED，后一段是运行期 dlopen 的
@@ -125,11 +125,11 @@
     (source (origin
               (method url-fetch)
               (uri (string-append
-                    "https://sf3-cn.feishucdn.com/obj/ee-appcenter/6e3610b5/"
+                    "https://sf3-cn.feishucdn.com/obj/ee-appcenter/fc38d53a/"
                     "Feishu-linux_x64-" %feishu-version ".deb"))
               (sha256
                (base32
-                "0cgxrhscaq6ng2rn7jgf11z9mw1iw7ip3ksqjyxq7k5k5ln0skyw"))))
+                "04vf56zwvzz9zjkpi08pwgfqkcscns49f2gws3c517z207hlqx3w"))))
     (build-system binary-build-system)
     (arguments
      (list #:modules '((ch0r0ng build feishu)

@@ -11,7 +11,7 @@
 (define-public dae-bin
   (package
     (name "dae-bin")
-    (version "1.0.0")
+    (version "2.1.3")
     (source (origin
              (method url-fetch/zipbomb)
              (uri (string-append
@@ -19,7 +19,7 @@
                    "v" version
                    "/dae-linux-x86_64_v3_avx2.zip"))
              (sha256
-              (base32 "13m3p3357mk2hi39ndlaa82niykd5nzyn4hhzhl6s0ywd4ff3sy6"))))
+              (base32 "0cxn6swlw1dzibpywwxjxj3qmwq9348q7y2c4v5sg85v828wkyil"))))
     (build-system copy-build-system)
     (arguments
      (list #:install-plan

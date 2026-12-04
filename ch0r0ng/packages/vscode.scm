@@ -20,7 +20,7 @@
 (define-public vscode
   (package
     (name "vscode")
-    (version "1.145.2")
+    (version "1.149.0")
     (source
      (let* ((system (or (%current-target-system) (%current-system)))
             (arch (match system
@@ -29,9 +29,9 @@
                     (_ (error "Unsupported VS Code system" system))))
             (hash (match system
                     ("x86_64-linux"
-                     "18msrxvi7kdh0zkdjiy4bny96ywg84fq2jwlc3c6y0ps75k2h09v")
+                     "0ilxw5adz3hd273yhds282nn726y8yzr6r95fpa23qgm0iqx7ppi")
                     ("aarch64-linux"
-                     "1x16w6a7hdfwjzw7n6wmalp9ydy07802nh6427ydm6z3qrz32q32"))))
+                     "02i1zc18vzqxlw804iysji9yyff7q2qdy7pg992shrzp22mfvwqc"))))
        (origin
          (method url-fetch)
          (uri (string-append "https://update.code.visualstudio.com/"

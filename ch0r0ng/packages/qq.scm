@@ -120,12 +120,12 @@
      #:leaked-env-vars '("http_proxy" "https_proxy" "no_proxy"
                          "HTTP_PROXY" "HTTPS_PROXY" "NO_PROXY"))))
 
-(define %qq-version "3.2.35")
+(define %qq-version "3.2.36")
 
 ;;; 上游 .deb 里 opt/QQ/resources/app/package.json 的 version 字段。
 ;;; QQ 会拿它和 ~/.config/QQ/versions/config.json 比对，不一致就尝试自动更新；
 ;;; 写上同样的版本号可以让它安静下来。
-(define %qq-internal-version "3.2.35-54395")
+(define %qq-internal-version "3.2.36-55173")
 
 (define %qq-inputs
   ;; 依赖表参考 nonguix 的 chromium-binary-build-system 自带的 Electron 依赖，
@@ -198,11 +198,11 @@
     (source (origin
               (method qq-fetch)
               (uri (string-append
-                    "https://qqdl.gtimg.cn/qqfile/QQNTV2/9.9.37/release/816b3c79/"
-                    "QQ_3.2.35_261103_amd64_01.deb"))
+                    "https://qqdl.gtimg.cn/qqfile/QQNTV2/9.9.38/release/94678ac2/"
+                    "QQ_3.2.36_261202_amd64_01.deb"))
               (sha256
                (base32
-                "1b7randvyfmwjg2sz53ina17flf9k0v42c3il9nx3fvs69i3iq3x"))))
+                "1j8ycbbb635gpgvjgk87sx4k76z37zp024q699rn1im1dalbz552"))))
     (build-system binary-build-system)
     (arguments
      (list #:modules '((ch0r0ng build qq)
