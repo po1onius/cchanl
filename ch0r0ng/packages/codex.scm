@@ -473,24 +473,24 @@ Codex release, with the configuration used by its standalone bwrap helper.")
 (define-public codex-bin
   (package
     (name "codex-bin")
-    (version "0.174.0")
+    (version "0.175.0")
     (source
-     (origin
-       (method url-fetch)
-       (uri (string-append
-             "https://github.com/openai/codex/releases/download/rust-v"
-             version "/codex-package-"
-             (if (string-prefix? "aarch64" (%current-system))
-                 "aarch64" "x86_64")
-             "-unknown-linux-musl.tar.gz"))
-       (file-name (string-append name "-" version "-" (%current-system)
-                                 ".tar.gz"))
-       ;; Published in the release's codex-package_SHA256SUMS.
-       (sha256
-        (base16-string->bytevector
-         (if (string-prefix? "aarch64" (%current-system))
-             "9f1bb312a958178ac3e08a1cadb39a9f1a7eaa8db49de69108e53c4500a5e90a"
-             "c354d08714521549f1b7f68de00c1eceab1672ef621f421e803ba056a7a51013")))))
+     (let-system system
+       (origin
+         (method url-fetch)
+         (uri (string-append
+               "https://github.com/openai/codex/releases/download/rust-v"
+               version "/codex-package-"
+               (if (string=? system "aarch64-linux")
+                   "aarch64" "x86_64")
+               "-unknown-linux-musl.tar.gz"))
+         (file-name (string-append name "-" version "-" system ".tar.gz"))
+         ;; Published in the release's codex-package_SHA256SUMS.
+         (sha256
+          (base16-string->bytevector
+           (if (string=? system "aarch64-linux")
+               "6eae104bf6fe9db0ab2549bd24153433e3cd85072a8f9a608de4071d49992c98"
+               "b9ee41b79c26c8317001828fc6dd4ea30b38c8b191ec53ae8d56bf3148672281"))))))
     (build-system copy-build-system)
     (arguments
      (list

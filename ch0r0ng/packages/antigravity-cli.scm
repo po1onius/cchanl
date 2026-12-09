@@ -26,28 +26,28 @@
   #:use-module (nonguix licenses)
   #:export (antigravity-cli))
 
-(define %antigravity-cli-build-id "5270640559783936")
+(define %antigravity-cli-build-id "6126849739325440")
 
 (define-public antigravity-cli
   (package
     (name "antigravity-cli")
-    (version "1.5.24")
+    (version "1.5.27")
     (source
-     (origin
-       (method url-fetch)
-       (uri (string-append
-             "https://storage.googleapis.com/antigravity-public/"
-             "antigravity-cli/" version "-" %antigravity-cli-build-id "/"
-             (if (string-prefix? "aarch64" (%current-system))
-                 "linux-arm/cli_linux_arm64.tar.gz"
-                 "linux-x64/cli_linux_x64.tar.gz")))
-       (file-name (string-append name "-" version "-" (%current-system)
-                                 ".tar.gz"))
-       (sha256
-        (base32
-         (if (string-prefix? "aarch64" (%current-system))
-             "0dia9yk2bicj0mgpr9kxwh8z0gcad00q6x27xp4826w4k2pq88zm"
-             "03jjw4gkzkrill40f2440c0nkx6pdz0q32pzlzjfq3l8gvnwkfv5")))))
+     (let-system system
+       (origin
+         (method url-fetch)
+         (uri (string-append
+               "https://storage.googleapis.com/antigravity-public/"
+               "antigravity-cli/" version "-" %antigravity-cli-build-id "/"
+               (if (string=? system "aarch64-linux")
+                   "linux-arm/cli_linux_arm64.tar.gz"
+                   "linux-x64/cli_linux_x64.tar.gz")))
+         (file-name (string-append name "-" version "-" system ".tar.gz"))
+         (sha256
+          (base32
+           (if (string=? system "aarch64-linux")
+               "0kg59ba0nhkz1amjsm57yw1m9p3v3dpdrl0fahhm4iqkv32bfj5x"
+               "1li26klr7mnnirlzgcfmfp308yn6nbxvq4lynbjy9z38rsqvjrbj"))))))
     (build-system copy-build-system)
     (arguments
      (list
