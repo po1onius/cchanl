@@ -54,6 +54,7 @@ guix install -L /path/to/cchanl ghostty
 | `vscode` | 微软官方 VS Code 稳定版二进制包，提供 `code` 命令、桌面入口和 `vscode://` URL 处理器，保留官方扩展市场。支持 `x86_64-linux` 和 `aarch64-linux`。 |
 | `vscode-fhs` | 为 VS Code 插件提供标准 Linux 加载器路径及常用运行库，适合直接使用 rust-analyzer 等插件自带的二进制。提供 `code` 和诊断命令 `vscode-fhs-run`。 |
 | `dae-bin` | dae 的预编译包，提供基于 eBPF 的透明代理程序，当前只支持 `x86_64-linux`。 |
+| `fcitx5-wetypex` | 用 Fcitx5 加载 macOS 微信输入法引擎，支持 `x86_64-linux`。首次使用时须通过 `fcitx5-wetypex-setup` 单独导入或下载官方运行时，再重启 Fcitx5 并添加 WeTypeX。 |
 | `ghostty` | Ghostty GPU 加速终端，使用 GTK4/libadwaita，构建时离线填充 Zig 依赖缓存。 |
 | `niri-git` | 从固定 Git commit 构建的 niri 主线版本，包含尚未进入稳定版的 PipeWire/SHM 屏幕采集回退。它属于预发布包，构建需要下载并处理大量 Rust crate。 |
 | `qq` | 腾讯 QQ Linux 官方 `.deb` 二进制包，当前版本为 `3.2.36`，只支持 `x86_64-linux`。包装脚本会设置运行时库路径并关闭无法写入 `/gnu/store` 的自动更新。 |
