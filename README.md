@@ -56,6 +56,7 @@ guix install -L /path/to/cchanl ghostty
 | `dae-bin` | dae 的预编译包，提供基于 eBPF 的透明代理程序，当前只支持 `x86_64-linux`。 |
 | `fcitx5-wetypex` | 用 Fcitx5 加载 macOS 微信输入法引擎，支持 `x86_64-linux`。首次使用时须通过 `fcitx5-wetypex-setup` 单独导入或下载官方运行时，再重启 Fcitx5 并添加 WeTypeX。 |
 | `ghostty` | Ghostty GPU 加速终端，使用 GTK4/libadwaita，构建时离线填充 Zig 依赖缓存。 |
+| `superlogical-rex` | Superlogical Rex 的 Linux 终端复用服务端和 CLI，提供 `rex`、`rex-open` 和 `xterm-rex` 终端描述。支持 `x86_64-linux`（需要 SSE4.2）和 `aarch64-linux`。 |
 | `niri-git` | 从固定 Git commit 构建的 niri 主线版本，包含尚未进入稳定版的 PipeWire/SHM 屏幕采集回退。它属于预发布包，构建需要下载并处理大量 Rust crate。 |
 | `qq` | 腾讯 QQ Linux 官方 `.deb` 二进制包，当前版本为 `3.2.36`，只支持 `x86_64-linux`。包装脚本会设置运行时库路径并关闭无法写入 `/gnu/store` 的自动更新。 |
 | `sddm-astronaut-theme` | SDDM Astronaut Qt6 主题，当前版本为 `1.4`。需要 Qt6 版 SDDM，并建议把 `qtmultimedia` 放入系统 profile。 |
@@ -65,6 +66,7 @@ guix install -L /path/to/cchanl ghostty
 
 常用包的差异如下：
 
+- `superlogical-rex` 可用 `guix shell -L . superlogical-rex -- rex version` 试用，或用 `guix install -L . superlogical-rex` 安装。Guix 自带的 `rex` 包也提供 `bin/rex`，两者应放在不同的 profile 中。
 - `vscode` 使用微软非自由许可的官方发行包。安装：`guix install -L . vscode`，启动：`code`；在 Scheme 配置中导入 `(ch0r0ng packages vscode)`。版本由 Guix 管理，升级时更新 channel 并执行 `guix upgrade vscode`。Wayland 会话可使用 `code --ozone-platform=wayland`。
 - `vscode-fhs` 使用 bubblewrap 为 VS Code 及其子进程提供 `/lib64`、`/lib`、`/usr/bin` 等路径，以及 glibc、GCC 运行库、OpenSSL、zlib 和 libxcrypt。它沿用已有设置和插件，不需要设置 `rust-analyzer.server.path`。已安装普通版时，用 `guix package -L . -r vscode -i vscode-fhs` 替换（Guix Home 用户在配置中将 `vscode` 换成 `vscode-fhs`），然后完全退出已有 VS Code 再运行 `code`，避免连接到旧进程。此环境保留宿主目录的读写权限、网络和桌面会话，不是安全沙箱；需要内核允许非特权用户命名空间。仅支持本机架构，不能保证运行所有插件，Rust/Cargo 等语言工具链仍需另行安装。可用 `vscode-fhs-run /path/to/program --version` 测试插件程序。
 - `codex` 是源码构建版本，构建时间较长，但依赖和构建过程由 Guix 管理；`codex-bin` 使用上游预编译发行包，安装更快。
