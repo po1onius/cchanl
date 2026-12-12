@@ -55,6 +55,7 @@ guix install -L /path/to/cchanl ghostty
 | `vscode-fhs` | 为 VS Code 插件提供标准 Linux 加载器路径及常用运行库，适合直接使用 rust-analyzer 等插件自带的二进制。提供 `code` 和诊断命令 `vscode-fhs-run`。 |
 | `dae-bin` | dae 的预编译包，提供基于 eBPF 的透明代理程序，当前只支持 `x86_64-linux`。 |
 | `fcitx5-wetypex` | 用 Fcitx5 加载 macOS 微信输入法引擎，支持 `x86_64-linux`。首次使用时须通过 `fcitx5-wetypex-setup` 单独导入或下载官方运行时，再重启 Fcitx5 并添加 WeTypeX。 |
+| `flclash-bin` | [FlClash](https://github.com/concord-net/FlClash) 官方 Linux 预编译包，包含 Flutter 桌面客户端和 Clash Meta 内核。提供 `x86_64-linux` 和 `aarch64-linux` 两种版本。 |
 | `ghostty` | Ghostty GPU 加速终端，使用 GTK4/libadwaita，构建时离线填充 Zig 依赖缓存。 |
 | `superlogical-rex` | Superlogical Rex 的 Linux 终端复用服务端和 CLI，提供 `rex`、`rex-open` 和 `xterm-rex` 终端描述。支持 `x86_64-linux`（需要 SSE4.2）和 `aarch64-linux`。 |
 | `niri-git` | 从固定 Git commit 构建的 niri 主线版本，包含尚未进入稳定版的 PipeWire/SHM 屏幕采集回退。它属于预发布包，构建需要下载并处理大量 Rust crate。 |
@@ -66,6 +67,7 @@ guix install -L /path/to/cchanl ghostty
 
 常用包的差异如下：
 
+- `flclash-bin` 可用 `guix shell -L . flclash-bin -- flclash` 试用，或用 `guix install -L . flclash-bin` 安装。普通代理模式直接启动即可。需要 TUN 时请配置下方的 [FlClash 系统服务](#flclash-service-type)。客户端启动时会尝试将自己注册为 `clash://`、`clashmeta://` 和 `flclash://` 链接的默认处理程序。
 - `superlogical-rex` 可用 `guix shell -L . superlogical-rex -- rex version` 试用，或用 `guix install -L . superlogical-rex` 安装。Guix 自带的 `rex` 包也提供 `bin/rex`，两者应放在不同的 profile 中。
 - `vscode` 使用微软非自由许可的官方发行包。安装：`guix install -L . vscode`，启动：`code`；在 Scheme 配置中导入 `(ch0r0ng packages vscode)`。版本由 Guix 管理，升级时更新 channel 并执行 `guix upgrade vscode`。Wayland 会话可使用 `code --ozone-platform=wayland`。
 - `vscode-fhs` 使用 bubblewrap 为 VS Code 及其子进程提供 `/lib64`、`/lib`、`/usr/bin` 等路径，以及 glibc、GCC 运行库、OpenSSL、zlib 和 libxcrypt。它沿用已有设置和插件，不需要设置 `rust-analyzer.server.path`。已安装普通版时，用 `guix package -L . -r vscode -i vscode-fhs` 替换（Guix Home 用户在配置中将 `vscode` 换成 `vscode-fhs`），然后完全退出已有 VS Code 再运行 `code`，避免连接到旧进程。此环境保留宿主目录的读写权限、网络和桌面会话，不是安全沙箱；需要内核允许非特权用户命名空间。仅支持本机架构，不能保证运行所有插件，Rust/Cargo 等语言工具链仍需另行安装。可用 `vscode-fhs-run /path/to/program --version` 测试插件程序。
@@ -129,6 +131,28 @@ guix install -L /path/to/cchanl ghostty
 - `tun-mode?`：启用 TUN 所需的 `tun` 内核模块、网络 sysctl 和 `verge-mihomo` capabilities，默认关闭。
 
 需要使用 GUI 控制服务的桌面用户必须加入配置中的 `group`，例如把用户加入 `clash-verge` 后重新登录。启用 TUN 模式前也应确认系统内核支持 TUN 和相关网络能力。
+
+### `flclash-service-type`
+
+此 Guix System 服务会安装 `flclash-bin`、加载 `tun` 内核模块，并由 Shepherd 启动上游的 `FlClashHelperService`。助手常驻等待请求，单独启动助手不会接管流量。桌面客户端以普通用户身份运行，由助手按需启动和停止具有 root 权限的内核。只应授权一个可信的桌面用户，并使用可信的配置。
+
+在系统配置中导入模块，把服务加入 `operating-system` 的 `services` 列表。将 `alice` 换成实际登录用户名。
+
+```scheme
+(use-modules (ch0r0ng services flclash))
+
+(service flclash-service-type
+         (flclash-configuration
+          (user "alice")))
+```
+
+从 Clash Verge 迁移时，用上述服务替换 `clash-verge-service-type`，同时从用户的附加组中移除由旧服务创建的 `clash-verge` 组。新服务按 UID 授权，无需另建用户组。如果构建依赖旧代理，可以先用 `guix system build` 构建新配置。切换前在旧客户端中关闭 TUN 和系统代理并退出，避免两个内核同时修改路由。
+
+1. 重新配置系统。使用本地 channel 时可运行 `sudo guix system reconfigure -L /path/to/cchanl /path/to/configuration.scm`。
+2. 用 `sudo herd status flclash-helper` 确认助手已运行。若配置了 `(auto-start? #f)`，先执行 `sudo herd start flclash-helper`。
+3. 以普通用户运行 `/run/current-system/profile/bin/flclash`，导入配置，在「网络 → 选项」中打开「虚拟网卡」，然后启动代理。无需在应用内安装 systemd 服务。
+
+客户端和助手必须来自同一个 Guix store 路径。更新后若提示普通用户模式，先完全退出客户端，用 `sudo herd restart flclash-helper` 重启助手，再从系统 profile 启动客户端。可以查看 `/var/log/flclash-helper.log` 排查异常。助手会核对调用者 UID 和内核哈希。打包时将上游的 systemd 检测目录替换为 `/run/flclash/client`，未发现匹配助手时，启动器使用上游的只读模式，避免尝试修改 `/gnu/store` 下的程序权限。
 
 ### `dae-service-type`
 
