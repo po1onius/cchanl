@@ -7,8 +7,6 @@
   #:use-module (guix build-system gnu)
   #:use-module (gnu packages base)
   #:use-module (gnu packages bash)
-  #:use-module (gnu packages bootstrap)
-  #:use-module (gnu packages compression)
   #:use-module (gnu packages elf)
   #:use-module (gnu packages freedesktop)
   #:use-module (gnu packages gcc)
@@ -16,6 +14,7 @@
   #:use-module (gnu packages glib)
   #:use-module (gnu packages gtk)
   #:use-module (gnu packages kde-frameworks)
+  #:use-module (gnu packages linux)
   #:use-module (gnu packages webkit)
   #:export (clash-verge-rev-bin))
 
@@ -55,6 +54,8 @@
               (let* ((out (assoc-ref outputs "out"))
                      (program (string-append out "/bin/clash-verge"))
                      (service (string-append out "/bin/clash-verge-service"))
+                     (tools (string-append out "/libexec/clash-verge"))
+                     (probe (string-append tools "/cvr-probe"))
                      (rpath
                       (string-join
                        (delete-duplicates
@@ -75,6 +76,13 @@
                                "/lib/libjavascriptcoregtk-4.1.so.0"
                                "/lib/libappindicator3.so.1")))
                        ":")))
+                (define (patch-literal file old new)
+                  (unless (= (string-length old) (string-length new))
+                    (error "二进制替换必须保持等长" old new))
+                  (format #t "适配 ~a 中的 ~a → ~a~%" file old new)
+                  (invoke "grep" "-aFq" old file)
+                  (invoke "sed" "-i" (string-append "s|" old "|" new "|g") file)
+                  (invoke "grep" "-aFq" new file))
                 (copy-recursively "data/usr/bin" (string-append out "/bin"))
                 (copy-recursively "data/usr/lib"
                                   (string-append out "/lib"))
@@ -86,28 +94,31 @@
                  (string-append out "/share/applications/Clash Verge.desktop")
                  (string-append out "/share/applications/clash-verge.desktop"))
 
-                ;; The binary release was built for /lib64 and embeds the
-                ;; installer-era /tmp/verge IPC directory.  A same-size path
-                ;; replacement keeps the ELF layout intact while putting the
-                ;; sockets below a root-owned /run directory managed by the
-                ;; Shepherd service.  The GUI constructs the core socket path
-                ;; from separate "/tmp" and "verge" strings, so replacing
-                ;; only the contiguous "/tmp/verge" string is insufficient.
                 (for-each
                  (lambda (file)
-                   ;; sed operates on bytes here; both strings are exactly
-                   ;; ten bytes long, so no ELF offsets are shifted.
-                   (invoke "sed" "-i" "s|/tmp/verge|/run/cvgeX|g" file))
+                   (patch-literal file "/run/clash-verge-service"
+                                  "/run/clash-verge/service"))
                  (list program service))
-                ;; Match the path construction used by src-tauri/src/utils/
-                ;; dirs.rs in the upstream build.  All replacements preserve
-                ;; byte length, which is required for an in-place patch of a
-                ;; prebuilt ELF.  Keep the unrelated X11 socket path intact.
-                (invoke "sed" "-i"
-                        "-e" "s|/tmp|/run|g"
-                        "-e" "s|/run/.X11-unix/X|/tmp/.X11-unix/X|g"
-                        "-e" "s|vergeverge-mihomo.sock|cvgeXverge-mihomo.sock|g"
-                        program)
+                (patch-literal program "systemctl--property=LoadState"
+                               "cvr-probe--property=LoadState")
+                (mkdir-p tools)
+                (call-with-output-file probe
+                  (lambda (port)
+                    (format port "#!~a
+if [[ $# != 4 || $1 != show || $2 != --property=LoadState ||
+      $3 != --value || $4 != clash-verge-service.service ]]; then
+  echo '无法识别的 Clash Verge 服务查询' >&2
+  exit 2
+fi
+socket=/run/clash-verge/service/service.sock
+if [[ -S $socket && -w $socket ]]; then
+  echo loaded
+else
+  echo '当前用户无法访问 Clash Verge 权限服务，请检查 Shepherd 服务和用户组' >&2
+  echo not-found
+fi
+"                           #$(file-append bash-minimal "/bin/bash"))))
+                (chmod probe #o755)
                 (for-each
                  (lambda (file)
                    (invoke "patchelf" "--set-interpreter"
@@ -120,22 +131,35 @@
                 (delete-file (string-append out "/bin/clash-verge-service-install"))
                 (delete-file (string-append out "/bin/clash-verge-service-uninstall"))
                 (when tests?
+                  (format #t "检查服务探测、IPC 路径和动态加载器~%")
+                  (invoke "bash" "-c" "test \"$(\"$@\")\" = not-found"
+                          "check" probe "show" "--property=LoadState" "--value"
+                          "clash-verge-service.service")
+                  (when (zero? (system* probe "start" "clash-verge-service.service"))
+                    (error "服务探测程序不应接受启动命令"))
+                  (for-each
+                   (lambda (file)
+                     (invoke "grep" "-aFq"
+                             "/run/clash-verge/service/service.sock" file))
+                   (list program service))
                   (invoke "patchelf" "--print-interpreter" program)
                   (invoke "patchelf" "--print-rpath" program)
                   (invoke "patchelf" "--print-interpreter" service)
                   (invoke "patchelf" "--print-rpath" service))
                 (wrap-program program
+                  #:sh #$(file-append bash-minimal "/bin/bash")
+                  `("PATH" prefix
+                    (,tools
+                     ,#$(file-append procps "/bin")
+                     ,#$(file-append xdg-utils "/bin")
+                     ,(string-append #$glib:bin "/bin")
+                     ,#$(file-append kconfig "/bin")))
                   `("XDG_DATA_DIRS" prefix
                     (,(string-append out "/share")
                      #$(file-append gtk+ "/share")
                      #$(file-append gsettings-desktop-schemas "/share")))
                   `("GIO_EXTRA_MODULES" prefix
-                    (#$(file-append glib-networking "/lib/gio/modules"))))
-                ;; The GUI must always run from the store copy.  In particular,
-                ;; do not dispatch it to /run/privileged/bin: that changes the
-                ;; Tauri resource base directory and enables AT_SECURE.  TUN
-                ;; capabilities belong on verge-mihomo, not on the GUI.
-                ))))))
+                    (#$(file-append glib-networking "/lib/gio/modules"))))))))))
     (native-inputs
      (list patchelf))
     (inputs
@@ -150,6 +174,8 @@
        ("webkitgtk-for-gtk3" ,webkitgtk-for-gtk3)
        ("libsoup" ,libsoup)
        ("libappindicator" ,libappindicator)
+       ("procps" ,procps)
+       ("xdg-utils" ,xdg-utils)
        ("kconfig" ,kconfig)
        ("glib-networking" ,glib-networking)
        ("gsettings-desktop-schemas" ,gsettings-desktop-schemas)))
