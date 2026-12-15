@@ -127,8 +127,8 @@ guix install -L /path/to/cchanl ghostty
 - `package`：要运行的 `clash-verge-rev-bin` 包。
 - `group`：访问服务 socket 的系统组，默认是 `clash-verge`。
 - `install-gui?`：是否把 GUI 加入系统 profile，默认开启。
-- `auto-start?`：是否由 Shepherd 自动启动特权服务，默认开启。
-- `tun-mode?`：启用 TUN 所需的 `tun` 内核模块、网络 sysctl 和 `verge-mihomo` capabilities，默认关闭。
+- `auto-start?` 默认开启。Shepherd 启动特权服务前，会为服务组中列出的用户准备 `/run/clash-verge/service/users/<UID>`。服务会按上次保存的运行状态恢复内核，无需先登录桌面。主动停止内核后，服务会保留停止状态。
+- `tun-mode?` 默认关闭。开启后加载 `tun` 内核模块并配置网络 sysctl。特权服务负责运行受管内核，TUN 开关由 Clash Verge 配置控制。
 
 需要使用 GUI 控制服务的桌面用户必须加入配置中的 `group`，例如把用户加入 `clash-verge` 后重新登录。启用 TUN 模式前也应确认系统内核支持 TUN 和相关网络能力。
 
