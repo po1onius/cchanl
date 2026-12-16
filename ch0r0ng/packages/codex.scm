@@ -473,7 +473,7 @@ Codex release, with the configuration used by its standalone bwrap helper.")
 (define-public codex-bin
   (package
     (name "codex-bin")
-    (version "0.177.4")
+    (version "0.178.0")
     (source
      (let-system system
        (origin
@@ -489,8 +489,8 @@ Codex release, with the configuration used by its standalone bwrap helper.")
          (sha256
           (base16-string->bytevector
            (if (string=? system "aarch64-linux")
-               "708fa553af00bb0ced3695b4d461517a27274aa95bb0d4431061e71f962c0f94"
-               "5723c51c71532ed4b14f842a1378b1662ec893164613f639aa61a6bdb13248e9"))))))
+               "bff839b7a3e92e73b3258f3edf5c518ce2c14d25541430f1e74f8bbb2fcaeb5c"
+               "493626d618ba486c9322d273f475d28ab55d45301c4827f148b702a39377a84d"))))))
     (build-system copy-build-system)
     (arguments
      (list
