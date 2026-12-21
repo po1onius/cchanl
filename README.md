@@ -51,6 +51,8 @@ guix install -L /path/to/cchanl ghostty
 | `codex` | 从固定版本源码构建的 OpenAI Codex CLI，同时包含 Code Mode、voice host 和 Codex 使用的 bubblewrap。支持 `x86_64-linux` 和 `aarch64-linux`。 |
 | `codex-bin` | OpenAI Codex CLI 的官方预编译发行包，包含 Code Mode host、exec server、voice runtime、ripgrep 和 bubblewrap 等运行时文件。支持 `x86_64-linux` 和 `aarch64-linux`。 |
 | `rust-toolchain` | Rust 官方二进制工具链，固定稳定版清单；同时提供 stable/beta/nightly、项目工具链文件、组件与交叉目标选择。见 [Rust 工具链](docs/rustup.md)。 |
+| `rattle` | 从源码自举的 [Rattle](https://github.com/anthropics/rattle) 编译器和标准库。仅支持具备 AVX2 的 `x86_64-linux`。见 [Rattle 构建与试用](#rattle)。 |
+| `antt` | 独立的 [AnTT](https://github.com/anthropics/rattle/tree/main/antt) 证明助手，提供 `antt`、`antt-core`、语言服务器和标准库。支持 `x86_64-linux`。见 [AnTT 使用说明](#antt)。 |
 | `vscode` | 微软官方 VS Code 稳定版二进制包，提供 `code` 命令、桌面入口和 `vscode://` URL 处理器，保留官方扩展市场。支持 `x86_64-linux` 和 `aarch64-linux`。 |
 | `vscode-fhs` | 为 VS Code 插件提供标准 Linux 加载器路径及常用运行库，适合直接使用 rust-analyzer 等插件自带的二进制。提供 `code` 和诊断命令 `vscode-fhs-run`。 |
 | `dae-bin` | dae 的预编译包，提供基于 eBPF 的透明代理程序，当前只支持 `x86_64-linux`。 |
@@ -75,6 +77,44 @@ guix install -L /path/to/cchanl ghostty
 - `niri-git` 跟随固定的 niri 主线 commit，不等同于 Guix 或 Rosenthal 中的稳定 `niri`。升级它时需要同时更新 niri、smithay 以及对应的 crate 输入表。
 - `wemeet` 在 Wayland 会话中优先使用 `wemeet`；如果某些桌面环境兼容性较差，可以尝试 `wemeet-xwayland`。关于 niri 下屏幕共享的 PipeWire、SHM 和格式协商细节，见 [`docs/wemeet-screenshare.md`](docs/wemeet-screenshare.md)。
 - `google-chrome-stable-wayland`、`qq` 和 `wemeet` 使用上游非自由软件或二进制发行包，请同时查看对应上游许可。
+
+### Rattle
+
+从仓库根目录运行 `guix build -L . rattle`。安装用 `guix install -L . rattle`，也可用 `guix shell -L . rattle -- rattle --help` 临时试用。Scheme 模块为 `(ch0r0ng packages rattle)`。
+
+首次构建会用固定的 Rust nightly 工具链从源码编译 AnTT，再由 AnTT 引导 Rattle 自举，无需预装 Rust、Bazel 或 Rattle。构建会比对最后两轮优化产物，并用得到的编译器编译标准库。按[上游估算](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/README.md#building-from-source)，12 核机器需要约 4–6 小时和 32 GiB 内存，期间可能长时间没有新日志。
+
+Rattle 处于研究预览阶段。包内的 `lib/rattle` 用于 `rattle build --unproved`，这种构建跳过证明，只适合试验可信源码。上游的完整证明流程还需要源码工作区和 Bazel。下面的 Bash 命令编译并运行随包提供的示例，输出末行应为 `total: 150.50`。
+
+```bash
+prefix=$(guix build -L . rattle)
+example=$prefix/share/doc/rattle/bank
+work=$(mktemp -d)
+"$prefix/bin/rattle" build --unproved --crate-name bank --output "$work/bank" \
+  --library-crates core,os,access,heap,global,alloc,std \
+  $(for c in core os access heap global alloc std; do echo "$c=$prefix/lib/rattle/$c.rti"; done) \
+  "bank=$example/src/main.rt,core,std"
+"$work/bank"
+```
+
+### AnTT
+
+在仓库根目录运行 `guix install -L . antt` 安装，也可以用 `guix shell -L . antt -- antt help` 试用。Scheme 模块为 `(ch0r0ng packages antt)`。
+
+AnTT 和 Rattle 共用固定的上游源码版本。Guix 用上游指定的 Rust nightly 和 Cargo 离线编译 `antt` 与 `antt-core`，无需自举 Rattle。运行这两个命令无需安装 Rust 或 Cargo。
+
+编辑器的语言服务器命令为 `antt lsp --stdio`，适用于 `.antt` 和 `.core.antt` 文件。Rattle 的 `.rt` 文件不在其支持范围内。包内的 `share/antt/editors` 包含 TextMate 语法和 Tree-sitter 语法源码。
+
+下面的命令先检查整个 `std` 库，再用 `antt-core` 复核加法交换律。单独检查 `Nat.antt` 时缓存只包含它导入的模块，因此这里传入库目录，并用独立的临时缓存保存结果。
+
+```sh
+prefix=$(guix build -L . antt)
+cache=$(mktemp -d)
+ANTT_CACHE_DIR="$cache" "$prefix/bin/antt" check "$prefix/share/antt/lib"
+"$prefix/bin/antt-core" --show std.Nat.add_comm "$cache"
+```
+
+在自己的项目中使用标准库时，把 `antt-project.json` 中的 `mounts.std` 指向包内的 `share/antt/lib` 目录。其他移植库在 `share/antt/port`，入门指南在 `share/doc/antt/docs/primer.md`。
 
 ## 服务
 
