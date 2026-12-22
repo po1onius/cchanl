@@ -134,7 +134,9 @@ ANTT_CACHE_DIR="$cache" "$prefix/bin/antt" check "$prefix/share/antt/lib"
 
 Guix System 的 `guix-service-type` 从同一个包中取用 `bin/guix` 和 `bin/guix-daemon`。在系统配置中选择 `guix-with-rattle` 即可沿用原服务。单独执行 `guix install` 不会切换 Shepherd 管理的进程。
 
-当前固定[上游提交 3985e41](https://github.com/po1onius/guix-daemon-rt/tree/3985e41456f614d6e5088492d04fd18d1a8bd609)，使用 `rattle-bin`，无需自举编译器。构建会执行上游的标准库验证、daemon 证明和 FFI 清单核对，再用独立的临时 store 测试安装后的程序。请预留约 10 GiB 临时空间。编译器属于研究预览，预编译版的源码对应关系尚未核实，建议先在具备 x86-64-v3 的虚拟机或测试机上评估。
+当前固定[上游提交 a31a074](https://github.com/po1onius/guix-daemon-rt/tree/a31a07414867bf973471fce04038e207ce08c4ab)，使用 `rattle-bin`，无需自举编译器。请预留约 10 GiB 临时空间。编译器属于研究预览，预编译版的源码对应关系尚未核实，建议先在具备 x86-64-v3 的虚拟机或测试机上评估。
+
+构建会验证标准库，并检查守护进程的 Rattle 函数是否满足全局 `#![never_panics]` 和 `#![total]` 契约。常驻监听、阻塞 I/O 等标记为 `#[partial]` 的函数免除终止要求，仍需证明不会触发 panic。构建还会检查 MIR 类型和静态初始化，逐项核对 FFI 清单中的无 panic 假设，最后用独立的临时 store 测试安装后的程序。外部 C 实现不在证明范围内。
 
 在仓库根目录构建并检查组合包。
 

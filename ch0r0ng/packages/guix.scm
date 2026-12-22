@@ -15,10 +15,10 @@
   #:use-module (guix packages))
 
 (define-public guix-daemon-rattle
-  (let ((commit "3985e41456f614d6e5088492d04fd18d1a8bd609"))
+  (let ((commit "a31a07414867bf973471fce04038e207ce08c4ab"))
     (package
       (name "guix-daemon-rattle")
-      (version (git-version "1.5.0" "0" commit))
+      (version (git-version "1.5.0" "1" commit))
       (home-page "https://github.com/po1onius/guix-daemon-rt")
       (source
        (origin
@@ -26,7 +26,7 @@
          (uri (git-reference (url home-page) (commit commit)))
          (file-name (git-file-name name version))
          (sha256
-          (base32 "1mpvy1m86ma0dxqin5hakijg15hx3x46d2a0hr6xwinqf4ihj5iv"))))
+          (base32 "0jhzkd2s0pds525f85a3x2a7p9skslvs6cxdrych4c7gglqrvp7y"))))
       (build-system gnu-build-system)
       (supported-systems '("x86_64-linux"))
       (native-inputs (list rattle-bin python))
