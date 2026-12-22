@@ -1,7 +1,10 @@
 (define-module (ch0r0ng packages rattle)
   #:use-module (ch0r0ng packages rattle crates)
   #:use-module (ch0r0ng packages rattle common)
+  #:use-module (guix base16)
+  #:use-module (guix build-system copy)
   #:use-module (guix build-system gnu)
+  #:use-module (guix download)
   #:use-module (guix gexp)
   #:use-module ((guix licenses) #:prefix license:)
   #:use-module (guix packages)
@@ -113,6 +116,17 @@ successive optimized builds.")
       #~(modify-phases %standard-phases
           (delete 'bootstrap)
           (delete 'configure)
+          (replace 'unpack
+            (lambda* (#:key source #:allow-other-keys)
+              (if (file-is-directory? source)
+                  ((assoc-ref %standard-phases 'unpack) #:source source)
+                  (begin
+                    (format #t "提取标准库、构建脚本、文档、示例和许可~%")
+                    (invoke "tar" "xf" source "--strip-components=1"
+                            "--wildcards" "--no-wildcards-match-slash"
+                            "*/LICENSE" "*/NOTICE" "*/rattle/library"
+                            "*/rattle/bootstrap/steps.sh" "*/rattle/bazel/rust.bzl"
+                            "*/rattle/docs" "*/rattle/tests/first_programs/bank")))))
           (replace 'build
             (lambda _
               (with-directory-excursion "rattle"
@@ -123,7 +137,7 @@ successive optimized builds.")
           (replace 'install
             (lambda* (#:key inputs #:allow-other-keys)
               (let ((doc (string-append #$output "/share/doc/rattle")))
-                (format #t "安装自举编译器、文档、示例和许可~%")
+                (format #t "安装 Rattle 编译器、文档、示例和许可~%")
                 (install-file (search-input-file inputs "/bin/rattle")
                               (string-append #$output "/bin"))
                 (copy-recursively "rattle/docs" doc)
@@ -146,3 +160,62 @@ successive optimized builds.")
 in the AnTT proof assistant.  This research preview includes the self-hosted
 compiler and the standard library for unproved builds on x86-64 Linux with
 AVX2.  It is intended for experimentation with trusted code.")))
+
+(define %rattle-compiler-bin
+  (package
+    (name "rattle-compiler-bin")
+    (version "2026.12.22")
+    (source
+     (origin
+       (method url-fetch)
+       (uri (string-append "https://github.com/po1onius/rattle-release/"
+                           "releases/download/v" version "/rattle-linux-x86-64-v3"))
+       (file-name (string-append name "-" version "-x86-64-v3"))
+       (sha256
+        (base16-string->bytevector
+         "d1f3a4fe775e090cf5aea9930d5a35e694679372661772f3e90e0321d9f6937f"))))
+    (build-system copy-build-system)
+    (supported-systems '("x86_64-linux"))
+    (native-inputs
+     (list
+      (list "notices"
+            (origin
+              (method url-fetch)
+              (uri (string-append "https://codeload.github.com/po1onius/"
+                                  "rattle-release/tar.gz/refs/tags/v" version))
+              (file-name (string-append "rattle-release-" version ".tar.gz"))
+              (sha256
+               (base32 "01pi9kdlw29icacd59n81r6prqh9drf6i7yh3mxbn0xcvnxrz983"))))))
+    (arguments
+     (list
+      #:strip-binaries? #f
+      #:install-plan #~'(("rattle" "bin/")
+                         ("notices" "share/doc/rattle/notices"))
+      #:phases
+      #~(modify-phases %standard-phases
+          (replace 'unpack
+            (lambda* (#:key source inputs #:allow-other-keys)
+              (format #t "准备预编译的 Rattle 和同版本的许可声明~%")
+              (invoke "install" "-m755" source "rattle")
+              (mkdir "notices")
+              (invoke "tar" "xf" (assoc-ref inputs "notices")
+                      "--strip-components=1" "-C" "notices"))))))
+    (home-page "https://github.com/po1onius/rattle-release")
+    (synopsis "Prebuilt Rattle compiler for x86-64-v3 Linux")
+    (description
+     "This package provides the unofficial Rattle compiler executable and
+license notices distributed by po1onius.")
+    (license license:asl2.0)))
+
+(define-public rattle-bin
+  (package
+    (inherit rattle)
+    (name "rattle-bin")
+    (version (package-version %rattle-compiler-bin))
+    (native-inputs (list %rattle-compiler-bin))
+    (home-page (package-home-page %rattle-compiler-bin))
+    (synopsis "Prebuilt Rattle compiler with a source-built standard library")
+    (description
+     "This package uses the unofficial compiler from po1onius/rattle-release
+to build the Rattle standard library from source for unproved builds.  It
+requires an x86-64-v3 processor and is intended for use with trusted code.")))

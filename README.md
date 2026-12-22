@@ -52,6 +52,7 @@ guix install -L /path/to/cchanl ghostty
 | `codex-bin` | OpenAI Codex CLI 的官方预编译发行包，包含 Code Mode host、exec server、voice runtime、ripgrep 和 bubblewrap 等运行时文件。支持 `x86_64-linux` 和 `aarch64-linux`。 |
 | `rust-toolchain` | Rust 官方二进制工具链，固定稳定版清单；同时提供 stable/beta/nightly、项目工具链文件、组件与交叉目标选择。见 [Rust 工具链](docs/rustup.md)。 |
 | `rattle` | 从源码自举的 [Rattle](https://github.com/anthropics/rattle) 编译器和标准库。仅支持具备 AVX2 的 `x86_64-linux`。见 [Rattle 构建与试用](#rattle)。 |
+| `rattle-bin` | 使用 [po1onius/rattle-release](https://github.com/po1onius/rattle-release) 发布的 Rattle 二进制文件，从源码构建标准库。仅支持具备完整 x86-64-v3 指令集的 `x86_64-linux`。见 [Rattle 构建与试用](#rattle)。 |
 | `antt` | 独立的 [AnTT](https://github.com/anthropics/rattle/tree/main/antt) 证明助手，提供 `antt`、`antt-core`、语言服务器和标准库。支持 `x86_64-linux`。见 [AnTT 使用说明](#antt)。 |
 | `vscode` | 微软官方 VS Code 稳定版二进制包，提供 `code` 命令、桌面入口和 `vscode://` URL 处理器，保留官方扩展市场。支持 `x86_64-linux` 和 `aarch64-linux`。 |
 | `vscode-fhs` | 为 VS Code 插件提供标准 Linux 加载器路径及常用运行库，适合直接使用 rust-analyzer 等插件自带的二进制。提供 `code` 和诊断命令 `vscode-fhs-run`。 |
@@ -80,11 +81,18 @@ guix install -L /path/to/cchanl ghostty
 
 ### Rattle
 
-从仓库根目录运行 `guix build -L . rattle`。安装用 `guix install -L . rattle`，也可用 `guix shell -L . rattle -- rattle --help` 临时试用。Scheme 模块为 `(ch0r0ng packages rattle)`。
+两个版本都提供 `bin/rattle`、标准库、文档和示例，同一 profile 中请只安装其中一个。Scheme 模块为 `(ch0r0ng packages rattle)`。在仓库根目录运行以下命令。
 
-首次构建会用固定的 Rust nightly 工具链从源码编译 AnTT，再由 AnTT 引导 Rattle 自举，无需预装 Rust、Bazel 或 Rattle。构建会比对最后两轮优化产物，并用得到的编译器编译标准库。按[上游估算](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/README.md#building-from-source)，12 核机器需要约 4–6 小时和 32 GiB 内存，期间可能长时间没有新日志。
+| 版本 | 构建 | 安装 | 临时试用 |
+| --- | --- | --- | --- |
+| 二进制版 | `guix build -L . rattle-bin` | `guix install -L . rattle-bin` | `guix shell -L . rattle-bin -- rattle --help` |
+| 源码版 | `guix build -L . rattle` | `guix install -L . rattle` | `guix shell -L . rattle -- rattle --help` |
 
-Rattle 处于研究预览阶段。包内的 `lib/rattle` 用于 `rattle build --unproved`，这种构建跳过证明，只适合试验可信源码。上游的完整证明流程还需要源码工作区和 Bazel。下面的 Bash 命令编译并运行随包提供的示例，输出末行应为 `total: 150.50`。
+`rattle-bin` 直接使用[非官方发行版 v2026.12.22](https://github.com/po1onius/rattle-release/releases/tag/v2026.12.22) 的编译器，省去自举过程。版本号取自发布日期，发布者未核实编译器对应的上游提交。Guix 用该编译器从与源码版相同的源码构建标准库，并编译运行 `bank` 示例检查兼容性。
+
+`rattle` 首次构建会用固定的 Rust nightly 工具链从源码编译 AnTT，再由 AnTT 引导 Rattle 自举，无需预装 Rust、Bazel 或 Rattle。构建会比对最后两轮优化产物，并用得到的编译器编译标准库。按[上游估算](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/README.md#building-from-source)，12 核机器需要约 4–6 小时和 32 GiB 内存，期间可能长时间没有新日志。
+
+Rattle 处于研究预览阶段。包内的 `lib/rattle` 用于 `rattle build --unproved`，这种构建跳过证明，只适合试验可信源码。上游的完整证明流程还需要源码工作区和 Bazel。下面的 Bash 命令编译并运行随包提供的示例，输出末行应为 `total: 150.50`。使用二进制版时，将第一行换成 `prefix=$(guix build -L . rattle-bin)`。
 
 ```bash
 prefix=$(guix build -L . rattle)
