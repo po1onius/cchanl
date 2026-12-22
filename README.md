@@ -53,6 +53,8 @@ guix install -L /path/to/cchanl ghostty
 | `rust-toolchain` | Rust 官方二进制工具链，固定稳定版清单；同时提供 stable/beta/nightly、项目工具链文件、组件与交叉目标选择。见 [Rust 工具链](docs/rustup.md)。 |
 | `rattle` | 从源码自举的 [Rattle](https://github.com/anthropics/rattle) 编译器和标准库。仅支持具备 AVX2 的 `x86_64-linux`。见 [Rattle 构建与试用](#rattle)。 |
 | `rattle-bin` | 使用 [po1onius/rattle-release](https://github.com/po1onius/rattle-release) 发布的 Rattle 二进制文件，从源码构建标准库。仅支持具备完整 x86-64-v3 指令集的 `x86_64-linux`。见 [Rattle 构建与试用](#rattle)。 |
+| `guix-daemon-rattle` | 用 `rattle-bin` 从源码构建的实验性 [guix-daemon-rt](https://github.com/po1onius/guix-daemon-rt)，提供 `bin/guix-daemon` 和 FFI 假设清单。仅支持 x86-64-v3 Linux。 |
+| `guix-with-rattle` | 标准 Guix 客户端及其支持文件，搭配 `guix-daemon-rattle`。用于[切换 Guix System 守护进程](#切换-guix-system-守护进程)。 |
 | `antt` | 独立的 [AnTT](https://github.com/anthropics/rattle/tree/main/antt) 证明助手，提供 `antt`、`antt-core`、语言服务器和标准库。支持 `x86_64-linux`。见 [AnTT 使用说明](#antt)。 |
 | `vscode` | 微软官方 VS Code 稳定版二进制包，提供 `code` 命令、桌面入口和 `vscode://` URL 处理器，保留官方扩展市场。支持 `x86_64-linux` 和 `aarch64-linux`。 |
 | `vscode-fhs` | 为 VS Code 插件提供标准 Linux 加载器路径及常用运行库，适合直接使用 rust-analyzer 等插件自带的二进制。提供 `code` 和诊断命令 `vscode-fhs-run`。 |
@@ -127,6 +129,47 @@ ANTT_CACHE_DIR="$cache" "$prefix/bin/antt" check "$prefix/share/antt/lib"
 ## 服务
 
 服务定义位于 `ch0r0ng/services/`。下面的配置片段放入相应的 Guix System 或 Guix Home 配置文件后，记得导入对应模块。
+
+### 切换 Guix System 守护进程
+
+Guix System 的 `guix-service-type` 从同一个包中取用 `bin/guix` 和 `bin/guix-daemon`。在系统配置中选择 `guix-with-rattle` 即可沿用原服务。单独执行 `guix install` 不会切换 Shepherd 管理的进程。
+
+当前固定[上游提交 3985e41](https://github.com/po1onius/guix-daemon-rt/tree/3985e41456f614d6e5088492d04fd18d1a8bd609)，使用 `rattle-bin`，无需自举编译器。构建会执行上游的标准库验证、daemon 证明和 FFI 清单核对，再用独立的临时 store 测试安装后的程序。请预留约 10 GiB 临时空间。编译器属于研究预览，预编译版的源码对应关系尚未核实，建议先在具备 x86-64-v3 的虚拟机或测试机上评估。
+
+在仓库根目录构建并检查组合包。
+
+```sh
+prefix=$(guix build -L . guix-with-rattle)
+"$prefix/bin/guix" --version
+"$prefix/bin/guix-daemon" --version
+cat "$prefix/share/guix/guix-daemon.axioms"
+```
+
+正式切换前，可以用上游的互操作测试让两个版本在临时 store 中轮流接管构建，检查签名归档、替代源和垃圾回收。下列命令沿用上面的 `prefix`，需要 Bash 和 Python 3。
+
+```sh
+src=$(guix build -L . -S guix-daemon-rattle)
+reference=$(guix build guix)
+GUIX="$prefix/bin/guix" python3 -B "$src/interop.py" \
+  "$prefix/bin/guix-daemon" "$reference/bin/guix-daemon"
+```
+
+在系统配置中导入模块，将以下 `modify-services` 用于 `operating-system` 的 `services` 字段。把 `%base-services` 换成当前的服务列表。如果已经修改过 `guix-service-type`，把 `(guix guix-with-rattle)` 合并到原来的 `guix-configuration` 中。组合包使用标准 `guix` 客户端，使用定制客户端时需先核对差异。
+
+```scheme
+(use-modules (gnu) (ch0r0ng packages guix))
+(use-service-modules base)
+
+(modify-services %base-services
+  (guix-service-type config =>
+    (guix-configuration
+      (inherit config)
+      (guix guix-with-rattle))))
+```
+
+先用 `guix system -L . build /etc/config.scm` 检查配置，按实际情况替换文件路径。切换前请等现有构建结束，备份 store、状态目录和签名配置，保持原有的构建用户组和权限模式。不要让两套服务同时管理系统 store。
+
+确认后执行 `sudo "$(command -v guix)" system -L "$PWD" reconfigure /etc/config.scm` 并重启。运行一次 `guix build -d hello` 触发套接字激活，再用 `sudo herd status guix-daemon` 查看主进程 PID。用 `sudo readlink /proc/PID/exe` 核对实际路径中包含 `guix-daemon-rattle`。如需回退，从引导菜单启动切换前的系统代，再移除上述覆盖并重新配置系统。
 
 ### `home-awww-service-type`
 
