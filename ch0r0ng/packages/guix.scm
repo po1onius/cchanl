@@ -1,12 +1,18 @@
 (define-module (ch0r0ng packages guix)
   #:use-module ((ch0r0ng packages rattle) #:select (rattle-bin))
+  #:use-module ((gnu packages backup) #:select (disarchive))
+  #:use-module ((gnu packages bdw-gc) #:select (libgc))
   #:use-module (gnu packages compression)
   #:use-module (gnu packages containers)
+  #:use-module ((gnu packages curl) #:select (curl))
   #:use-module (gnu packages gnupg)
+  #:use-module ((gnu packages guile) #:select (guile-3.0-latest))
   #:use-module ((gnu packages linux) #:select (nftables))
+  #:use-module ((gnu packages nss) #:select (nss-certs))
   #:use-module (gnu packages package-management)
   #:use-module (gnu packages python)
   #:use-module (gnu packages sqlite)
+  #:use-module ((gnu packages version-control) #:select (libgit2))
   #:use-module (guix build-system gnu)
   #:use-module (guix build-system trivial)
   #:use-module (guix gexp)
@@ -15,10 +21,10 @@
   #:use-module (guix packages))
 
 (define-public guix-daemon-rattle
-  (let ((commit "a31a07414867bf973471fce04038e207ce08c4ab"))
+  (let ((commit "b617d112b3782f3cd685a877150d531f41f7e864"))
     (package
       (name "guix-daemon-rattle")
-      (version (git-version "1.5.0" "1" commit))
+      (version (git-version "1.5.0" "2" commit))
       (home-page "https://github.com/po1onius/guix-daemon-rt")
       (source
        (origin
@@ -26,12 +32,14 @@
          (uri (git-reference (url home-page) (commit commit)))
          (file-name (git-file-name name version))
          (sha256
-          (base32 "0jhzkd2s0pds525f85a3x2a7p9skslvs6cxdrych4c7gglqrvp7y"))))
+          (base32 "1y0kxwglg7cmwnibs1h2g3fcpg6qmkaffrrxh5mw9asmnjpdgcnn"))))
       (build-system gnu-build-system)
       (supported-systems '("x86_64-linux"))
-      (native-inputs (list rattle-bin python))
+      (native-inputs (list rattle-bin python lzip zstd))
       (inputs
-       (list guix libgcrypt libgpg-error sqlite zlib bzip2 slirp4netns nftables))
+       (modify-inputs `(("zstd:lib" ,zstd "lib"))
+         (prepend guix libgcrypt libgpg-error sqlite zlib bzip2 slirp4netns
+                  nftables curl xz libgit2 guile-3.0-latest libgc disarchive)))
       (arguments
        (list
         #:strip-binaries? #f
@@ -45,8 +53,18 @@
                 (setenv "RATTLE_THREADS"
                         (number->string (min 10 (parallel-job-count))))
                 (setenv "CC" "gcc")
-                (setenv "CPPFLAGS" "-DHAVE_BZLIB_H -DHAVE_LIBNFTABLES")
-                (setenv "LIBS" "-lsqlite3 -lgcrypt -lz -lbz2 -lnftables")
+                (let ((headers (search-input-directory inputs
+                                                       "/include/guile/3.0"))
+                      (certs #$(file-append nss-certs "/etc/ssl/certs")))
+                  (format #t "内置下载使用 Guile 头文件目录 ~a 和 CA 证书目录 ~a~%"
+                          headers certs)
+                  (setenv "CPPFLAGS"
+                          (string-append "-I" headers
+                                         " -DHAVE_BZLIB_H -DHAVE_LIBNFTABLES"
+                                         " -DGUIX_CA_DIRECTORY=\"" certs "\"")))
+                (setenv "LIBS"
+                        (string-append "-lsqlite3 -lgcrypt -lz -lbz2 -lnftables"
+                                       " -lcurl -llzma -lzstd -lgit2 -lguile-3.0"))
                 (setenv "GUIX_VERSION" #$(string-append version "-rattle"))
                 (setenv "GUIX_BIN"
                         (dirname (search-input-file inputs "/bin/guix")))
@@ -72,9 +90,11 @@
                           (string-append #$output "/bin/guix-daemon") "-v")))))))
       (synopsis "Experimental Guix build daemon written in Rattle")
       (description
-       "This implementation of the Guix store protocol requires x86-64-v3
-Linux.  It uses the Guix client for helper commands and installs a list of
-foreign assumptions checked during the build.")
+       "This implementation of the Guix store protocol for x86-64-v3 Linux
+handles fixed-output downloads, substitutes, archive signatures and garbage
+collection internally.  It uses the Guix client for build offloading and
+local network discovery.  The package includes the list of foreign assumptions
+checked during the build.")
       (license license:gpl3+))))
 
 (define %rattle-daemon-files

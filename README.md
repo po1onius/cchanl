@@ -134,9 +134,11 @@ ANTT_CACHE_DIR="$cache" "$prefix/bin/antt" check "$prefix/share/antt/lib"
 
 Guix System 的 `guix-service-type` 从同一个包中取用 `bin/guix` 和 `bin/guix-daemon`。在系统配置中选择 `guix-with-rattle` 即可沿用原服务。单独执行 `guix install` 不会切换 Shepherd 管理的进程。
 
-当前固定[上游提交 a31a074](https://github.com/po1onius/guix-daemon-rt/tree/a31a07414867bf973471fce04038e207ce08c4ab)，使用 `rattle-bin`，无需自举编译器。请预留约 10 GiB 临时空间。编译器属于研究预览，预编译版的源码对应关系尚未核实，建议先在具备 x86-64-v3 的虚拟机或测试机上评估。
+当前固定[上游提交 b617d11](https://github.com/po1onius/guix-daemon-rt/tree/b617d112b3782f3cd685a877150d531f41f7e864)，使用 `rattle-bin`，无需自举编译器。请预留约 10 GiB 临时空间。编译器属于研究预览，预编译版的源码对应关系尚未核实，建议先在具备 x86-64-v3 的虚拟机或测试机上评估。
 
-构建会验证标准库，并检查守护进程的 Rattle 函数是否满足全局 `#![never_panics]` 和 `#![total]` 契约。常驻监听、阻塞 I/O 等标记为 `#[partial]` 的函数免除终止要求，仍需证明不会触发 panic。构建还会检查 MIR 类型和静态初始化，逐项核对 FFI 清单中的无 panic 假设，最后用独立的临时 store 测试安装后的程序。外部 C 实现不在证明范围内。
+守护进程现在自行扫描 GC 活动根、签名和验证归档、下载固定输出并处理替代源。远程构建和局域网发现仍会调用 `guix offload` 和 `guix discover`。HTTPS 下载默认使用 `nss-certs` 提供的 CA 证书，使用私有 CA 时可通过 `SSL_CERT_DIR` 指定证书目录。
+
+构建按上游规则验证用到的标准库代码，并检查守护进程的 Rattle 函数是否满足全局 `#![never_panics]` 和 `#![total]` 契约。常驻监听、阻塞 I/O 等标记为 `#[partial]` 的函数免除终止要求，仍需证明不会触发 panic。构建还会检查 MIR 类型和静态初始化，逐项核对 FFI 清单中的无 panic 假设，最后用独立的临时 store 测试安装后的程序。外部 C 实现、链接的库和镜像下载脚本 `src/mirrors.scm` 均在 Rattle 证明范围之外。
 
 在仓库根目录构建并检查组合包。
 
@@ -147,14 +149,16 @@ prefix=$(guix build -L . guix-with-rattle)
 cat "$prefix/share/guix/guix-daemon.axioms"
 ```
 
-正式切换前，可以用上游的互操作测试让两个版本在临时 store 中轮流接管构建，检查签名归档、替代源和垃圾回收。下列命令沿用上面的 `prefix`，需要 Bash 和 Python 3。
+正式切换前，可以用上游的互操作测试让两个版本在临时 store 中轮流接管构建，检查签名归档、替代源、Git 下载和垃圾回收。下列命令沿用上面的 `prefix`。测试会在本机启动 `guix publish` 和 `git daemon`。
 
 ```sh
 src=$(guix build -L . -S guix-daemon-rattle)
 reference=$(guix build guix)
-GUIX="$prefix/bin/guix" python3 -B "$src/interop.py" \
+guix shell bash python git -- env GUIX="$prefix/bin/guix" python3 -B "$src/interop.py" \
   "$prefix/bin/guix-daemon" "$reference/bin/guix-daemon"
 ```
+
+临时目录至少有 5 GiB 可用空间时，可在 `guix shell` 命令前加上 `RATTLE_TEST_LARGE=yes`，额外检查超过 4 GiB 的归档上传、摘要和垃圾回收。
 
 在系统配置中导入模块，将以下 `modify-services` 用于 `operating-system` 的 `services` 字段。把 `%base-services` 换成当前的服务列表。如果已经修改过 `guix-service-type`，把 `(guix guix-with-rattle)` 合并到原来的 `guix-configuration` 中。组合包使用标准 `guix` 客户端，使用定制客户端时需先核对差异。
 
